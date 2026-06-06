@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Commercial 3D Gallery</title>
+    <style>
+        /* CSS Variables for theming */
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.15);
+            --glass-border: rgba(255, 255, 255, 0.3);
+            --text-light: #ffffff;
+            --accent: #00d2ff;
+            --tz: 300px; /* carousel translateZ depth (updated by JS on resize) */
+        }
+
+        /* Reset & Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            color: var(--text-light);
+            overflow-x: hidden;
+            background-color: #000;
+        }
+
+        /* Fullscreen Background Video - Ensures it covers the entire website */
+        #bg-video {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            min-width: 100%;
+            min-height: 100%;
+            width: auto;
+            height: auto;
+            z-index: -1;
+            transform: translateX(-50%) translateY(-50%);
+            object-fit: cover;
+            filter: brightness(0.5); /* Darkened slightly to make text stand out */
+        }
+
+        /* Navigation Menu */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 20px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--glass-border);
+            z-index: 1000;
+        }
+
+        /* Mobile nav toggle */
+        .nav-toggle {
+            display: none;
+            background: transparent;
+            border: 2px solid rgba(255,255,255,0.12);
+            padding: 8px;
+            border-radius: 8px;
+            color: var(--text-light);
+            cursor: pointer;
+        }
+
+        nav .logo {
+            font-size: 24px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-light);
+            text-decoration: none;
+        }
+
+        nav .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 30px;
+        }
+
+        nav ul li a {
+            color: var(--text-light);
+            text-decoration: none;
+            font-size: 16px;
+            font-weight: 500;
+            transition: color 0.3s ease;
+        }
+
+        nav ul li a:hover {
+            color: var(--accent);
+        }
+
+        /* Section Styling */
+        section {
+            padding: 100px 50px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .section-title {
+            font-size: 40px;
+            margin-bottom: 40px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            text-align: center;
+        }
+
+        /* 3D Gallery Grid */
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 40px;
+            width: 100%;
+            max-width: 1200px;
+            perspective: 1000px;
+        }
+
+        .card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .card img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            transform: translateZ(50px); /* 3D Pop out effect */
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+
+        .card h3 {
+            font-size: 22px;
+            margin-bottom: 10px;
+            transform: translateZ(30px);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+        }
+
+        .card p {
+            font-size: 14px;
+            color: #f1f1f1;
+            transform: translateZ(20px);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+        }
+
+        /* Payment Section (UPI/QR) */
+        .payment-container {
+            background: linear-gradient(135deg, rgba(0,0,0,0.4), rgba(0,0,0,0.1));
+            backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            padding: 50px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 500px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+        }
+
+        .payment-container img {
+            width: 200px;
+            height: 200px;
+            margin: 20px 0;
+            border-radius: 10px;
+            border: 3px solid var(--accent);
+            padding: 10px;
+            background: white;
+        }
+
+        .upi-id {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--accent);
+            letter-spacing: 1px;
+            margin-bottom: 20px;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        /* Contact & Location Section */
+        .contact-wrapper {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 40px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .contact-form, .location-map {
+            flex: 1;
+            min-width: 300px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .contact-form input, .contact-form textarea {
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 20px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            color: white;
+            font-size: 16px;
+        }
+
+        .contact-form input::placeholder, .contact-form textarea::placeholder {
+            color: #ddd;
+        }
+
+        .contact-form button {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.3s, box-shadow 0.3s;
+            width: 100%;
+        }
+
+        .contact-form button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0, 210, 255, 0.4);
+        }
+
+        .location-map iframe {
+            width: 100%;
+            height: 100%;
+            min-height: 300px;
+            border-radius: 8px;
+            border: none;
+        }
+
+        /* 3D Carousel Styles */
+        .carousel-section {
+            padding: 100px 50px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.3), rgba(0, 210, 255, 0.1));
+        }
+
+        .carousel-container {
+            perspective: 1200px;
+            width: 100%;
+            max-width: 1000px;
+            height: min(60vh, 560px);
+            position: relative;
+        }
+
+        .carousel-inner {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            animation: rotate 15s infinite linear;
+            transition: transform 0.8s cubic-bezier(.2,.8,.2,1);
+        }
+
+        .carousel-inner.paused {
+            animation-play-state: paused;
+        }
+
+        .carousel-item {
+            position: absolute;
+            width: clamp(150px, 18vw, 240px);
+            aspect-ratio: 2 / 3;
+            left: 50%;
+            top: 50%;
+            margin-left: calc(-1 * clamp(150px, 18vw, 240px) / 2);
+            margin-top: calc(-1 * (clamp(150px, 18vw, 240px) * 3 / 2) / 2);
+            background: var(--glass-bg);
+            border: 2px solid var(--glass-border);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform-style: preserve-3d;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            transition: box-shadow 0.3s ease, transform 0.4s ease;
+            transform: rotateY(var(--rot, 0deg)) translateZ(var(--tz));
+        }
+
+        .carousel-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 13px;
+            display: block;
+        }
+
+        /* small screens adjustments */
+        @media (max-width: 900px) {
+            nav { padding: 14px 20px; }
+            .section-title { font-size: 28px; }
+            section { padding: 80px 20px; }
+            .carousel-container { height: min(55vh, 480px); }
+        }
+
+        @media (max-width: 600px) {
+            .nav-toggle { display: inline-flex; }
+            nav .nav-links { display: none; flex-direction: column; gap: 12px; background: rgba(0,0,0,0.25); padding: 12px; position: absolute; right: 20px; top: 64px; border-radius: 8px; }
+            nav.open .nav-links { display: flex; }
+            .carousel-container { height: 48vh; }
+            .carousel-inner { animation-duration: 20s; }
+            .gallery-grid { grid-template-columns: 1fr; gap: 20px; padding: 0 10px; }
+            .contact-wrapper { flex-direction: column; padding: 0 10px; }
+        }
+
+        @media (max-width: 380px) {
+            .carousel-item { width: clamp(130px, 32vw, 180px); margin-left: calc(-1 * clamp(130px, 32vw, 180px) / 2); }
+            .carousel-container { height: 42vh; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Background Beach with Sand Video -->
+    <video autoplay muted loop playsinline id="bg-video" playsinline>
+        <!-- High Quality video of a sandy sea shore (Google Drive direct link or hosted file) -->
+        <source src="https://www.shutterstock.com/shutterstock/videos/3799697643/preview/stock-footage-beach-sand-golden-hour-sunlight-reflects-on-sand-and-ocean-at-the-beach-for-warmth.webm" type="video/mp4">
+        Your browser does not support HTML5 video.
+    </video>
+
+    <!-- Navigation Menu -->
+    <nav>
+        <a href="#" class="logo">3D Gallery</a>
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+        <ul class="nav-links">
+            <li><a href="#home">Home</a></li>
+            <li><a href="#gallery">Gallery</a></li>
+            <li><a href="#payment">Purchase</a></li>
+            <li><a href="#contact">Contact</a></li>
+        </ul>
+    </nav>
+
+    <!-- Hero / Home Section -->
+    <section id="home">
+        <h1 class="section-title" style="font-size: 60px;">Welcome!!!!!</h1>
+        <p style="font-size: 20px; text-shadow: 1px 1px 2px #000;">Explore our 3D Template!!!</p>
+    </section>
+
+    <!-- 3D Category Gallery -->
+    <section id="gallery">
+        <h2 class="section-title">Commercial Categories</h2>
+        <div class="gallery-grid">
+            
+            <!-- Category 1 -->
+            <div class="card" data-tilt>
+                <img src="https://picsum.photos/seed/realestate/400/300" alt="Real Estate">
+                <h3>Real Estate</h3>
+                <p>Premium properties and commercial office spaces available for immediate lease.</p>
+            </div>
+
+            <!-- Category 2 -->
+            <div class="card" data-tilt>
+                <img src="https://picsum.photos/seed/tech/400/300" alt="Technology">
+                <h3>Technology</h3>
+                <p>Cutting-edge tech solutions and hardware for scaling your business infrastructure.</p>
+            </div>
+
+            <!-- Category 3 -->
+            <div class="card" data-tilt>
+                <img src="https://picsum.photos/seed/fashion/400/300" alt="Fashion">
+                <h3>Retail & Fashion</h3>
+                <p>High-end fashion grids and boutique setups for modern commercial branding.</p>
+            </div>
+
+            <!-- Category 4 -->
+            <div class="card" data-tilt>
+                <img src="https://picsum.photos/seed/logistics/400/300" alt="Logistics">
+                <h3>Logistics</h3>
+                <p>Streamlined supply chain and transport models for worldwide distribution.</p>
+            </div>
+
+            <!-- Category 5 -->
+            <div class="card" data-tilt>
+                <img src="https://picsum.photos/seed/food/400/300" alt="Food & Bev">
+                <h3>Food & Beverage</h3>
+                <p>Commercial kitchen setups and restaurant franchising opportunities.</p>
+            </div>
+
+            <!-- Category 6 -->
+            <div class="card" data-tilt>
+                <img src="https://picsum.photos/seed/marketing/400/300" alt="Marketing">
+                <h3>Marketing</h3>
+                <p>Digital media assets and advertising billboard spaces across prime locations.</p>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Payment / QR Section -->
+    <section id="payment">
+        <h2 class="section-title">Fast & Secure Payments</h2>
+        <div class="payment-container">
+            <h3>Scan to Purchase</h3>
+            <p style="margin-top: 10px; color: #ddd; text-shadow: 1px 1px 2px #000;">Use any UPI App (GPay, PhonePe, Paytm)</p>
+            <!-- Auto-generated QR Code via API for a dummy UPI ID -->
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=upi://pay?pa=yourbusiness@upi&pn=BizGallery" alt="UPI QR Code">
+            <div class="upi-id">UPI ID: yourbusiness@upi</div>
+            <p style="text-shadow: 1px 1px 2px #000;">100% Secure Transaction. Services activated immediately upon receipt.</p>
+        </div>
+    </section>
+
+    <!-- Contact & Location Section -->
+    <section id="contact">
+        <h2 class="section-title">Connect & Locate</h2>
+        <div class="contact-wrapper">
+            
+            <!-- Contact Form -->
+            <div class="contact-form">
+                <h3 style="margin-bottom: 20px; text-shadow: 1px 1px 2px #000;">Send a Business Inquiry</h3>
+                <form onsubmit="event.preventDefault(); alert('Message sent successfully!');">
+                    <input type="text" placeholder="Your Name" required>
+                    <input type="email" placeholder="Business Email" required>
+                    <textarea rows="5" placeholder="Your Message or Project Details" required></textarea>
+                    <button type="submit">Send Message</button>
+                </form>
+            </div>
+
+            <!-- Location Map -->
+            <div class="location-map">
+                <h3 style="margin-bottom: 20px; text-shadow: 1px 1px 2px #000;">Our Headquarters</h3>
+                <!-- Google Maps Embed iframe -->
+                <iframe 
+                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d15282225.79979123!2d73.7250245393691!3d20.750301298393563!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x30635ff06b92b791%3A0xd78c4fa1854213a6!2sIndia!5e0!3m2!1sen!2sus!4v1680000000000!5m2!1sen!2sus" 
+                    allowfullscreen="" 
+                    loading="lazy" 
+                    referrerpolicy="no-referrer-when-downgrade">
+                </iframe>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Custom Vanilla JS for 3D Tilt Effect -->
+    <script>
+        const cards = document.querySelectorAll('.card');
+
+        cards.forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left; // x position within the element.
+                const y = e.clientY - rect.top;  // y position within the element.
+
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+
+                // Calculate rotation limits (adjust the '15' for more or less tilt)
+                const rotateX = ((y - centerY) / centerY) * -15; 
+                const rotateY = ((x - centerX) / centerX) * 15;
+
+                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.05, 1.05, 1.05)`;
+                card.style.boxShadow = `${-rotateY}px ${rotateX}px 30px rgba(0, 210, 255, 0.4)`;
+            });
+
+            // Reset transformation when mouse leaves the card
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
+                card.style.boxShadow = `0 10px 20px rgba(0,0,0,0.3)`;
+            });
+        });
+
+        // 3D Carousel Functionality (enhanced for responsiveness & touch)
+        let carouselRotation = 0;
+        const carouselInner = document.getElementById('carouselInner');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+
+        function updateCarousel() {
+            // pause CSS auto-rotation when JS controls rotation
+            carouselInner.classList.add('paused');
+            carouselInner.style.transform = `rotateY(${carouselRotation}deg)`;
+            // resume auto after short delay (optional UX)
+            clearTimeout(window._resumeCarousel);
+            window._resumeCarousel = setTimeout(() => carouselInner.classList.remove('paused'), 4000);
+        }
+
+        prevBtn.addEventListener('click', () => {
+            carouselRotation += 60;
+            updateCarousel();
+        });
+
+        nextBtn.addEventListener('click', () => {
+            carouselRotation -= 60;
+            updateCarousel();
+        });
+
+        // update --tz depth based on viewport (keeps perspective correct on different screens)
+        function updateDepth() {
+            const tz = Math.min(Math.max(window.innerWidth * 0.35, 180), 420); // clamp value for good appearance
+            document.documentElement.style.setProperty('--tz', tz + 'px');
+        }
+        window.addEventListener('resize', updateDepth);
+        window.addEventListener('orientationchange', updateDepth);
+        updateDepth();
+
+        // pause on hover / focus to allow reading & interaction
+        carouselInner.addEventListener('mouseenter', () => carouselInner.classList.add('paused'));
+        carouselInner.addEventListener('mouseleave', () => carouselInner.classList.remove('paused'));
+        carouselInner.addEventListener('touchstart', () => carouselInner.classList.add('paused'), {passive:true});
+
+        // simple touch-swipe to rotate
+        let touchStartX = 0;
+        carouselInner.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+        }, {passive:true});
+
+        carouselInner.addEventListener('touchend', (e) => {
+            const dx = (e.changedTouches[0].clientX - touchStartX);
+            if (Math.abs(dx) > 40) {
+                if (dx > 0) { carouselRotation += 60; } else { carouselRotation -= 60; }
+                updateCarousel();
+            }
+            setTimeout(() => carouselInner.classList.remove('paused'), 2000);
+        });
+
+        // Nav toggle for small screens
+        const nav = document.querySelector('nav');
+        const navToggle = document.getElementById('navToggle');
+        navToggle.addEventListener('click', () => {
+            const isOpen = nav.classList.toggle('open');
+            navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+
+        // add lazy loading for gallery images if not already set
+        document.querySelectorAll('.gallery-grid img').forEach(img => {
+            if (!img.hasAttribute('loading')) img.setAttribute('loading','lazy');
+        });
+
+    </script>
+</body>
+</html>
