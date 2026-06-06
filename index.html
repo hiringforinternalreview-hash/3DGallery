@@ -10,7 +10,7 @@
             --glass-bg: rgba(255, 255, 255, 0.15);
             --glass-border: rgba(255, 255, 255, 0.3);
             --text-light: #ffffff;
-            --accent: #00d2ff;
+            --accent: #ffa200;
             --tz: 300px; /* carousel translateZ depth (updated by JS on resize) */
         }
 
@@ -29,19 +29,17 @@
             background-color: #000;
         }
 
-        /* Fullscreen Background Video - Ensures it covers the entire website */
-        #bg-video {
+        /* Fullscreen Background Canvas */
+        #bg-canvas {
             position: fixed;
-            top: 50%;
-            left: 50%;
-            min-width: 100%;
-            min-height: 100%;
-            width: auto;
-            height: auto;
+            inset: 0;
+            width: 100%;
+            height: 100%;
             z-index: -1;
-            transform: translateX(-50%) translateY(-50%);
-            object-fit: cover;
-            filter: brightness(0.5); /* Darkened slightly to make text stand out */
+            display: block;
+            background: radial-gradient(circle at top, rgba(0, 210, 255, 0.08), transparent 35%),
+                        radial-gradient(circle at 80% 20%, rgba(255,255,255,0.06), transparent 18%),
+                        #4cda7e;
         }
 
         /* Navigation Menu */
@@ -343,12 +341,8 @@
 </head>
 <body>
 
-    <!-- Background Beach with Sand Video -->
-    <video autoplay muted loop playsinline id="bg-video" playsinline>
-        <!-- High Quality video of a sandy sea shore (Google Drive direct link or hosted file) -->
-        <source src="https://www.shutterstock.com/shutterstock/videos/3799697643/preview/stock-footage-beach-sand-golden-hour-sunlight-reflects-on-sand-and-ocean-at-the-beach-for-warmth.webm" type="video/mp4">
-        Your browser does not support HTML5 video.
-    </video>
+    <!-- Animated 3D Pattern Background -->
+    <canvas id="bg-canvas"></canvas>
 
     <!-- Navigation Menu -->
     <nav>
@@ -464,87 +458,183 @@
 
     <!-- Custom Vanilla JS for 3D Tilt Effect -->
     <script>
-        const cards = document.querySelectorAll('.card');
+        const bgCanvas = document.getElementById('bg-canvas');
+        const bgCtx = bgCanvas?.getContext('2d');
 
+        const resizeBackground = () => {
+            if (!bgCanvas) return;
+            bgCanvas.width = window.innerWidth;
+            bgCanvas.height = window.innerHeight;
+        };
+        window.addEventListener('resize', resizeBackground);
+        resizeBackground();
+
+        const grid = {
+            cell: 70,
+            depth: 140,
+            speed: 0.025,
+            offset: 0,
+        };
+
+        const shapes = Array.from({ length: 55 }, () => ({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            z: Math.random() * window.innerWidth * 0.8,
+            size: 12 + Math.random() * 25,
+            speed: 0.5 + Math.random() * 0.8,
+            hue: 180 + Math.random() * 80,
+        }));
+
+        let lastTimestamp = 0;
+        const drawBackground = (timestamp = 0) => {
+            if (!bgCanvas || !bgCtx) return;
+            const width = bgCanvas.width;
+            const height = bgCanvas.height;
+            const delta = lastTimestamp ? (timestamp - lastTimestamp) / 16 : 1;
+            lastTimestamp = timestamp;
+
+            bgCtx.clearRect(0, 0, width, height);
+
+            const gradient = bgCtx.createLinearGradient(0, 0, 0, height);
+            gradient.addColorStop(0, '#051019');
+            gradient.addColorStop(1, '#071426');
+            bgCtx.fillStyle = gradient;
+            bgCtx.fillRect(0, 0, width, height);
+
+            grid.offset += grid.speed * delta;
+            const offsetZ = (grid.offset % grid.depth) - grid.depth;
+            for (let x = -grid.cell; x < width + grid.cell; x += grid.cell) {
+                for (let y = -grid.cell; y < height + grid.cell; y += grid.cell) {
+                    const px = x + ((y + offsetZ) * 0.12);
+                    const pz = ((y + offsetZ) % grid.depth) / grid.depth;
+                    const alpha = 0.08 + (1 - pz) * 0.18;
+                    bgCtx.strokeStyle = `rgba(33, 173, 255, ${alpha})`;
+                    bgCtx.lineWidth = 1;
+                    bgCtx.beginPath();
+                    bgCtx.moveTo(px, y);
+                    bgCtx.lineTo(px + grid.cell * 0.3, y - grid.cell * 0.7);
+                    bgCtx.lineTo(px + grid.cell * 0.8, y);
+                    bgCtx.stroke();
+                }
+            }
+
+            shapes.forEach(shape => {
+                shape.z -= shape.speed * delta;
+                if (shape.z < 0) {
+                    shape.z = width * 0.8;
+                    shape.x = Math.random() * width;
+                    shape.y = Math.random() * height;
+                    shape.size = 12 + Math.random() * 25;
+                }
+
+                const depthScale = 1 - shape.z / (width * 0.8);
+                const x = shape.x + (shape.z - width * 0.2) * 0.12;
+                const y = shape.y + (shape.z - width * 0.2) * 0.06;
+                const size = shape.size * (0.5 + depthScale * 1.4);
+                const hue = shape.hue;
+
+                const gradientCircle = bgCtx.createRadialGradient(x, y, 0, x, y, size);
+                gradientCircle.addColorStop(0, `hsla(${hue}, 90%, 68%, 0.75)`);
+                gradientCircle.addColorStop(0.5, `hsla(${hue}, 85%, 55%, 0.22)`);
+                gradientCircle.addColorStop(1, 'rgba(3, 11, 28, 0)');
+                bgCtx.fillStyle = gradientCircle;
+                bgCtx.beginPath();
+                bgCtx.arc(x, y, size, 0, Math.PI * 2);
+                bgCtx.fill();
+
+                bgCtx.strokeStyle = `hsla(${hue}, 80%, 70%, ${0.28 * depthScale})`;
+                bgCtx.lineWidth = 2;
+                bgCtx.beginPath();
+                bgCtx.moveTo(x - size * 0.5, y - size * 0.5);
+                bgCtx.lineTo(x + size * 0.5, y + size * 0.5);
+                bgCtx.moveTo(x + size * 0.5, y - size * 0.5);
+                bgCtx.lineTo(x - size * 0.5, y + size * 0.5);
+                bgCtx.stroke();
+            });
+
+            bgCtx.fillStyle = 'rgba(255,255,255,0.01)';
+            for (let i = 0; i < 45; i++) {
+                const px = Math.random() * width;
+                const py = Math.random() * height;
+                const s = Math.random() * 2;
+                bgCtx.fillRect(px, py, s, s);
+            }
+
+            requestAnimationFrame(drawBackground);
+        };
+        requestAnimationFrame(drawBackground);
+
+        const cards = document.querySelectorAll('.card');
         cards.forEach(card => {
             card.addEventListener('mousemove', (e) => {
                 const rect = card.getBoundingClientRect();
-                const x = e.clientX - rect.left; // x position within the element.
-                const y = e.clientY - rect.top;  // y position within the element.
-
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
                 const centerX = rect.width / 2;
                 const centerY = rect.height / 2;
-
-                // Calculate rotation limits (adjust the '15' for more or less tilt)
-                const rotateX = ((y - centerY) / centerY) * -15; 
+                const rotateX = ((y - centerY) / centerY) * -15;
                 const rotateY = ((x - centerX) / centerX) * 15;
-
                 card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.05, 1.05, 1.05)`;
                 card.style.boxShadow = `${-rotateY}px ${rotateX}px 30px rgba(0, 210, 255, 0.4)`;
             });
-
-            // Reset transformation when mouse leaves the card
             card.addEventListener('mouseleave', () => {
                 card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
                 card.style.boxShadow = `0 10px 20px rgba(0,0,0,0.3)`;
             });
         });
 
-        // 3D Carousel Functionality (enhanced for responsiveness & touch)
-        let carouselRotation = 0;
         const carouselInner = document.getElementById('carouselInner');
         const prevBtn = document.getElementById('prevBtn');
         const nextBtn = document.getElementById('nextBtn');
+        let carouselRotation = 0;
 
-        function updateCarousel() {
-            // pause CSS auto-rotation when JS controls rotation
+        const updateCarousel = () => {
+            if (!carouselInner) return;
             carouselInner.classList.add('paused');
             carouselInner.style.transform = `rotateY(${carouselRotation}deg)`;
-            // resume auto after short delay (optional UX)
             clearTimeout(window._resumeCarousel);
             window._resumeCarousel = setTimeout(() => carouselInner.classList.remove('paused'), 4000);
+        };
+
+        if (prevBtn) {
+            prevBtn.addEventListener('click', () => {
+                carouselRotation += 60;
+                updateCarousel();
+            });
+        }
+        if (nextBtn) {
+            nextBtn.addEventListener('click', () => {
+                carouselRotation -= 60;
+                updateCarousel();
+            });
         }
 
-        prevBtn.addEventListener('click', () => {
-            carouselRotation += 60;
-            updateCarousel();
-        });
-
-        nextBtn.addEventListener('click', () => {
-            carouselRotation -= 60;
-            updateCarousel();
-        });
-
-        // update --tz depth based on viewport (keeps perspective correct on different screens)
-        function updateDepth() {
-            const tz = Math.min(Math.max(window.innerWidth * 0.35, 180), 420); // clamp value for good appearance
-            document.documentElement.style.setProperty('--tz', tz + 'px');
-        }
+        const updateDepth = () => {
+            const tz = Math.min(Math.max(window.innerWidth * 0.35, 180), 420);
+            document.documentElement.style.setProperty('--tz', `${tz}px`);
+        };
         window.addEventListener('resize', updateDepth);
         window.addEventListener('orientationchange', updateDepth);
         updateDepth();
 
-        // pause on hover / focus to allow reading & interaction
-        carouselInner.addEventListener('mouseenter', () => carouselInner.classList.add('paused'));
-        carouselInner.addEventListener('mouseleave', () => carouselInner.classList.remove('paused'));
-        carouselInner.addEventListener('touchstart', () => carouselInner.classList.add('paused'), {passive:true});
+        if (carouselInner) {
+            carouselInner.addEventListener('mouseenter', () => carouselInner.classList.add('paused'));
+            carouselInner.addEventListener('mouseleave', () => carouselInner.classList.remove('paused'));
+            carouselInner.addEventListener('touchstart', () => carouselInner.classList.add('paused'), { passive: true });
+            let touchStartX = 0;
+            carouselInner.addEventListener('touchstart', (e) => {
+                touchStartX = e.touches[0].clientX;
+            }, { passive: true });
+            carouselInner.addEventListener('touchend', (e) => {
+                const dx = e.changedTouches[0].clientX - touchStartX;
+                if (Math.abs(dx) > 40) {
+                    carouselRotation += dx > 0 ? 60 : -60;
+                    updateCarousel();
+                }
+                setTimeout(() => carouselInner.classList.remove('paused'), 2000);
+            });
+        }
 
-        // simple touch-swipe to rotate
-        let touchStartX = 0;
-        carouselInner.addEventListener('touchstart', (e) => {
-            touchStartX = e.touches[0].clientX;
-        }, {passive:true});
-
-        carouselInner.addEventListener('touchend', (e) => {
-            const dx = (e.changedTouches[0].clientX - touchStartX);
-            if (Math.abs(dx) > 40) {
-                if (dx > 0) { carouselRotation += 60; } else { carouselRotation -= 60; }
-                updateCarousel();
-            }
-            setTimeout(() => carouselInner.classList.remove('paused'), 2000);
-        });
-
-        // Nav toggle for small screens
         const nav = document.querySelector('nav');
         const navToggle = document.getElementById('navToggle');
         navToggle.addEventListener('click', () => {
@@ -552,11 +642,9 @@
             navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         });
 
-        // add lazy loading for gallery images if not already set
         document.querySelectorAll('.gallery-grid img').forEach(img => {
-            if (!img.hasAttribute('loading')) img.setAttribute('loading','lazy');
+            if (!img.hasAttribute('loading')) img.setAttribute('loading', 'lazy');
         });
-
     </script>
 </body>
 </html>
